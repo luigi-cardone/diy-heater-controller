@@ -9,9 +9,9 @@ class PageCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      width: double.infinity,
+      alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: AppColors.yellowLight,
+        color: AppColors.yellow,
         border: Border.all(color: AppColors.black, width: 4),
         borderRadius: BorderRadius.circular(45),
       ),

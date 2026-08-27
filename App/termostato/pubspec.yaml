@@ -1,12 +1,20 @@
 name: termostato_app
-description: "A new Flutter project."
+description: "Un termostato smart per la casa."
 publish_to: 'none'
-version: 0.1.0+1
+version: 1.0.0+1
 
 environment:
   sdk: ^3.12.2
 
 dependencies:
+  flutter_blue_plus: ^1.35.5
+  permission_handler: ^12.0.0
+  device_info_plus: ^11.2.0
+  wifi_scan: ^0.4.1
+  flutter_secure_storage: ^10.3.1
+  flutter_session_manager: ^1.0.3
+  flutter_screenutil: ^5.9.3
+  http: 1.6.0
   flutter:
     sdk: flutter
 
@@ -19,4 +27,15 @@ flutter:
   uses-material-design: true
   assets:
     - assets/
+  fonts:
+    - family: SN Pro
+      fonts:
+        - asset: assets/fonts/SN_Pro/static/SNPro-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/SN_Pro/static/SNPro-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/SN_Pro/static/SNPro-SemiBold.ttf
+          weight: 600
+
+        
 

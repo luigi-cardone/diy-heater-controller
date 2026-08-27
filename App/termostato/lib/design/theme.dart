@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-
+import 'package:flutter_screenutil/flutter_screenutil.dart';
 class AppColors {
   static const Color white = Color(0xFFFFFCF2);
   static const Color black = Color(0xFF252525);
@@ -11,63 +11,63 @@ class AppColors {
 }
 
 class AppTextStyles {
-  static const TextStyle huge = TextStyle(
+  static final TextStyle huge = TextStyle(
     fontFamily: 'SN Pro',
-    fontSize: 48,
+    fontSize: 48.sp,
     fontWeight: FontWeight.w400,
     height: 1.0,
     letterSpacing: 0,
     color: AppColors.black,
   );
 
-  static const TextStyle title = TextStyle(
+  static final TextStyle title = TextStyle(
     fontFamily: 'SN Pro',
-    fontSize: 32,
+    fontSize: 32.sp,
     fontWeight: FontWeight.w400,
     height: 1.0,
     letterSpacing: 0,
     color: AppColors.black,
   );
 
-  static const TextStyle labelRegular = TextStyle(
+  static final TextStyle labelRegular = TextStyle(
     fontFamily: 'SN Pro',
-    fontSize: 24,
+    fontSize: 24.sp,
     fontWeight: FontWeight.w400,
     height: 1.0,
     letterSpacing: 0,
     color: AppColors.black,
   );
 
-  static const TextStyle mediumBold = TextStyle(
+  static final TextStyle mediumBold = TextStyle(
     fontFamily: 'SN Pro',
-    fontSize: 20,
+    fontSize: 20.sp,
     fontWeight: FontWeight.w500,
     height: 1.0,
     letterSpacing: 0,
     color: AppColors.black,
   );
 
-  static const TextStyle bigMedium = TextStyle(
+  static final TextStyle bigMedium = TextStyle(
     fontFamily: 'SN Pro',
-    fontSize: 38,
+    fontSize: 38.sp,
     fontWeight: FontWeight.w500,
     height: 1.0,
     letterSpacing: 0,
     color: AppColors.black,
   );
 
-  static const TextStyle smallBold = TextStyle(
+  static final TextStyle smallBold = TextStyle(
     fontFamily: 'SN Pro',
-    fontSize: 16,
+    fontSize: 16.sp,
     fontWeight: FontWeight.w600,
     height: 1.0,
     letterSpacing: 0,
     color: AppColors.black,
   );
 
-  static const TextStyle smallRegular = TextStyle(
+  static final TextStyle smallRegular = TextStyle(
     fontFamily: 'SN Pro',
-    fontSize: 16,
+    fontSize: 16.sp,
     fontWeight: FontWeight.w400,
     height: 1.0,
     letterSpacing: 0,
@@ -76,9 +76,9 @@ class AppTextStyles {
 }
 
 class AppTheme {
-  static final ThemeData theme = ThemeData(
+  static ThemeData get theme => ThemeData(
     scaffoldBackgroundColor: AppColors.white,
-    textTheme: const TextTheme(
+    textTheme: TextTheme(
       bodyMedium: AppTextStyles.smallRegular,
       titleLarge: AppTextStyles.title,
       headlineMedium: AppTextStyles.bigMedium,

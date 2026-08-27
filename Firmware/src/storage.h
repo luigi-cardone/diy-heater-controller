@@ -34,7 +34,8 @@ public:
     );
 
     void clearWifiCredentials();
-
+    void clearAllPreferences();
+    void clearAllData();
     void saveSchedule(
         const String& json
     );

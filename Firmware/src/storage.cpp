@@ -53,6 +53,16 @@ void Storage::clearWifiCredentials()
     preferences.remove("password");
 }
 
+void Storage::clearAllPreferences()
+{
+    preferences.clear();
+}
+
+void Storage::clearAllData()
+{
+    schedulePrefs.clear();
+}
+
 void Storage::saveSchedule(
     const String& json
 )

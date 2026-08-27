@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:termostato_app/design/theme.dart';
+import 'package:flutter_screenutil/flutter_screenutil.dart';
 
 class FieldShell extends StatelessWidget {
   final Widget child;
@@ -11,12 +12,11 @@ class FieldShell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 15),
+      padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 15.w),
       decoration: BoxDecoration(
         color: AppColors.white,
-        border: Border.all(color: borderColor, width: 4),
-        borderRadius: BorderRadius.circular(15),
+        border: Border.all(color: borderColor, width: 4.w),
+        borderRadius: BorderRadius.circular(15.r),
       ),
       child: child,
     );

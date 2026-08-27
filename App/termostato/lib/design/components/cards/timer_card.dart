@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:termostato_app/design/theme.dart';
 
 class TimerCard extends StatelessWidget {
@@ -6,25 +7,32 @@ class TimerCard extends StatelessWidget {
   final String subtitle;
   final bool active;
   final VoidCallback? onTap;
-  const TimerCard({super.key, required this.start, required this.subtitle, this.active = true, this.onTap});
+  final ValueChanged<bool>? onActiveChanged;
+
+  const TimerCard({
+    super.key,
+    required this.start,
+    required this.subtitle,
+    this.active = true,
+    this.onTap,
+    this.onActiveChanged,
+  });
 
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        width: 360,
-        height: 89,
-        padding: const EdgeInsets.all(10),
+        padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 15.h),
         decoration: BoxDecoration(
           color: AppColors.yellowLight,
-          borderRadius: BorderRadius.circular(45),
+          borderRadius: BorderRadius.circular(45.r),
         ),
         child: Row(
           children: [
             Expanded(
               child: Padding(
-                padding: const EdgeInsets.all(10),
+                padding: EdgeInsets.all(10.w),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
@@ -34,28 +42,16 @@ class TimerCard extends StatelessWidget {
                 ),
               ),
             ),
-            Container(
-              width: 48,
-              height: 48,
-              decoration: BoxDecoration(
-                color: AppColors.white,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: AppColors.black, width: 4),
+            IconButton(
+              onPressed: onActiveChanged == null
+                  ? null
+                  : () => onActiveChanged!(!active),
+              icon: Image.asset(
+                active ? "assets/toggle_on.png" : "assets/toggle_off.png",
+                width: 48.w,
+                height: 48.w,
               ),
-              child: Align(
-                alignment: Alignment.centerRight,
-                child: Container(
-                  width: 28,
-                  height: 28,
-                  margin: const EdgeInsets.only(right: 4),
-                  decoration: BoxDecoration(
-                    color: active ? AppColors.red : AppColors.grey,
-                    shape: BoxShape.circle,
-                    border: Border.all(color: AppColors.black, width: 4),
-                  ),
-                ),
-              ),
-            )
+            ),
           ],
         ),
       ),
