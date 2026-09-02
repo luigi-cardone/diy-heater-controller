@@ -13,7 +13,9 @@ class HomeScreen extends StatefulWidget {
 }
 
 // Schedule keys are English day names; UI tabs are Italian abbreviations
-// in Lun..Dom order — this list maps tab index -> schedule key.
+// in Lun..Dom order — this list maps tab index -> schedule key. This is
+// also the format the device's /status "day" field uses, so it can be
+// matched directly against this list without translation.
 const List<String> _scheduleDayKeys = [
   'Monday',
   'Tuesday',
@@ -45,13 +47,10 @@ class _HomeScreenState extends State<HomeScreen> {
     super.initState();
     _api = DeviceApi(widget.session);
 
-    final todayIndex = DateTime.now().weekday - 1; // Mon=1..Sun=7 -> 0..6
+    final todayIndex = DateTime.now().weekday - 1;
     _activeDayIndex = todayIndex.clamp(0, 6);
-    setState(() => _loadingScreen = true);
-
     _refreshStatus();
     _refreshSchedule();
-    setState(() => _loadingScreen = false);
 
     _pollTimer = Timer.periodic(const Duration(seconds: 10), (_) {
       _refreshStatus();

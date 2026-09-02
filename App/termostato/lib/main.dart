@@ -3,6 +3,7 @@ import 'package:termostato_app/design/theme.dart';
 import 'package:termostato_app/logic/device_session.dart';
 import 'package:termostato_app/screens/activate_bluetooth_screen.dart';
 import 'package:termostato_app/screens/home_screen.dart';
+import 'package:termostato_app/screens/insert_pin_screen.dart';
 import 'package:termostato_app/screens/security_screen.dart';
 import 'package:termostato_app/screens/wifi_screen.dart';
 import 'package:termostato_app/screens/startup_screen.dart';
@@ -62,9 +63,13 @@ class _TermostatoAppState extends State<TermostatoApp> {
         settings: settings,
         builder: (_) => WifiScreen(session: session, args: args),
       );
+    case '/insert-pin':
+      return MaterialPageRoute(
+        settings: settings,
+        builder: (_) => InsertPinScreen(session: session));
     case '/security':
       return MaterialPageRoute(
-        settings: settings, // <-- this is the one that was missing for your case
+        settings: settings,
         builder: (_) => SecurityScreen(session: session),
       );
     case '/home':

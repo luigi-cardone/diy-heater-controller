@@ -1,5 +1,5 @@
-#include "BluetoothConnection.h"
-
+#include "bluetoothConnection.h"
+#include "WiFi.h"
 
 #define SERVICE_UUID \
 "aa5cf4ff-5be5-4527-9b5a-b524b10df1a8"
@@ -51,10 +51,14 @@ public:
         if(data == "ACK")
         {
             parent->setTokenAcknowledged();
-
             Serial.println(
                 "Token acknowledged"
             );
+            Serial.println(
+                "Sending MAC address"
+            );
+
+            parent->sendMacAddress();
 
             return;
         }
@@ -77,6 +81,26 @@ public:
 
     }
 };
+
+void BluetoothConnection::sendMacAddress()
+{
+    if(statusCharacteristic == nullptr)
+        return;
+
+    String mac = WiFi.macAddress();
+
+    String message = "MAC:" + mac;
+
+    statusCharacteristic->setValue(
+        message.c_str()
+    );
+
+    statusCharacteristic->notify();
+
+    Serial.println(
+        "MAC address sent via BLE: " + mac
+    );
+}
 
 
 void BluetoothConnection::setTokenAcknowledged()

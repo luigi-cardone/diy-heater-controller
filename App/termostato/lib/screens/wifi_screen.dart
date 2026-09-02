@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'package:termostato_app/design/app_components.dart';
 
+import '../logic/device_discovery.dart';
 import '../logic/device_session.dart';
 import '../logic/wifi_connection_logic.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -30,6 +31,7 @@ class WifiScreen extends StatefulWidget {
 
 class _WifiScreenState extends State<WifiScreen> {
   final _wifiLogic = WifiCredentialsLogic();
+  final _discovery = DeviceDiscovery();
   final _passwordController = TextEditingController();
 
   List<String> _networks = [];
@@ -98,7 +100,11 @@ class _WifiScreenState extends State<WifiScreen> {
       _errorText = null;
     });
 
-    final token = await _wifiLogic.sendWifiCredentials(
+    // sendWifiCredentials now returns the device's MAC address (received
+    // over BLE right after we ACK the security token) instead of the
+    // token itself — the token is still captured as a side effect on
+    // _wifiLogic.securityToken.
+    final mac = await _wifiLogic.sendWifiCredentials(
       device: widget.args.device,
       ssid: _selectedNetwork!,
       password: _passwordController.text.trim(),
@@ -106,15 +112,45 @@ class _WifiScreenState extends State<WifiScreen> {
 
     if (!mounted) return;
 
-    if (token == null) {
+    if (mac == null) {
       setState(() {
         _sending = false;
         _errorText = _wifiLogic.lastError ?? "Could not configure device";
       });
       return;
     }
+
+    final token = _wifiLogic.securityToken;
+    if (token == null) {
+      // Shouldn't happen if we got a MAC back (MAC is sent after the
+      // token in the BLE exchange), but guard rather than save a
+      // half-populated session.
+      setState(() {
+        _sending = false;
+        _errorText = "Could not configure device";
+      });
+      return;
+    }
+
+    // The device is now on the WiFi network and broadcasting replies to
+    // discovery requests. Resolve its current IP via the MAC we just
+    // received, rather than guessing a hostname.
+    final found = await _discovery.discoverByMac(mac);
+
+    if (!mounted) return;
+
+    if (found == null) {
+      setState(() {
+        _sending = false;
+        _errorText =
+            "Paired, but couldn't find the device on this network yet. "
+            "Try again.";
+      });
+      return;
+    }
+
     await widget.session.save(
-      DeviceCredentials(ip: 'heater-controller.local', token: token),
+      DeviceCredentials(ip: found.ip, token: token, mac: mac),
     );
 
     if (!mounted) return;

@@ -1,5 +1,5 @@
 #include "webServerManager.h"
-#include "WifiConnection.h"
+#include "WiFiConnection.h"
 #include "logicManager.h"
 
 #include <functional>

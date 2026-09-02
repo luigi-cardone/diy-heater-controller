@@ -16,12 +16,14 @@ enum WifiCredentialsStatus {
   waitingForToken,
   tokenReceived,
   sendingAck,
+  waitingForMac,
   done,
   error,
 }
 
 /// Handles Wi-Fi network scanning and sending Wi-Fi credentials to the
-/// thermostat over BLE, then waits for the device's security token.
+/// thermostat over BLE, then waits for the device's security token and,
+/// after acknowledging it, the device's MAC address.
 class WifiCredentialsLogic {
   static const writeCharacteristicUuid =
       "a1043a80-4c0b-4b92-a9ac-dbd249a00d40";
@@ -30,8 +32,14 @@ class WifiCredentialsLogic {
 
   static const _serviceDiscoveryTimeout = Duration(seconds: 10);
   static const _tokenTimeout = Duration(seconds: 15);
+  static const _macTimeout = Duration(seconds: 10);
 
   String? securityToken;
+
+  /// The device's WiFi station MAC address, received right after we
+  /// acknowledge the security token. Stable across DHCP lease renewals,
+  /// unlike the IP the device happens to be assigned.
+  String? macAddress;
 
   /// Human-readable reason the last operation failed. Set alongside
   /// [WifiCredentialsStatus.error] so the UI can show something useful
@@ -95,10 +103,12 @@ class WifiCredentialsLogic {
   }
 
   /// Writes "ssid;password" to the device, waits for the SecurityToken
-  /// notification, sends an ACK, then disconnects.
+  /// notification, sends an ACK, then waits for the device's MAC address
+  /// notification before disconnecting.
   ///
-  /// Returns the cleaned token string, or null (with [lastError] set) on
-  /// failure.
+  /// Returns the device's MAC address, or null (with [lastError] set) on
+  /// failure. On success, [securityToken] and [macAddress] are both
+  /// populated as a side effect for callers that need both values.
   Future<String?> sendWifiCredentials({
     required BluetoothDevice device,
     required String ssid,
@@ -114,7 +124,7 @@ class WifiCredentialsLogic {
 
     _emit(WifiCredentialsStatus.sendingCredentials);
 
-    StreamSubscription<List<int>>? tokenSub;
+    StreamSubscription<List<int>>? notifySub;
 
     try {
       final services =
@@ -140,14 +150,27 @@ class WifiCredentialsLogic {
         orElse: () => throw Exception('Token characteristic not found'),
       );
 
-      // Subscribe BEFORE writing, so a fast response can't be missed.
+      // Subscribe BEFORE writing, so a fast response can't be missed. This
+      // one subscription stays open for the whole exchange: the device
+      // reuses this characteristic first for "TOKEN:..." and, after we
+      // ACK it, for "MAC:...". We route on the prefix rather than
+      // resubscribing, since a second setNotifyValue/listen cycle could
+      // miss a fast MAC notification the same way the old code guarded
+      // against for the token.
       _emit(WifiCredentialsStatus.waitingForToken);
       await tokenChar.setNotifyValue(true);
 
       final tokenCompleter = Completer<String>();
-      tokenSub = tokenChar.lastValueStream.listen((value) {
-        if (value.isNotEmpty && !tokenCompleter.isCompleted) {
-          tokenCompleter.complete(utf8.decode(value));
+      final macCompleter = Completer<String>();
+
+      notifySub = tokenChar.lastValueStream.listen((value) {
+        if (value.isEmpty) return;
+        final message = utf8.decode(value);
+
+        if (message.startsWith('TOKEN:') && !tokenCompleter.isCompleted) {
+          tokenCompleter.complete(message.replaceFirst('TOKEN:', ''));
+        } else if (message.startsWith('MAC:') && !macCompleter.isCompleted) {
+          macCompleter.complete(message.replaceFirst('MAC:', ''));
         }
       });
 
@@ -155,23 +178,18 @@ class WifiCredentialsLogic {
       final useResponse = writeChar.properties.write;
       await writeChar.write(payload, withoutResponse: !useResponse);
 
-      final rawToken = await tokenCompleter.future.timeout(
+      final cleanToken = await tokenCompleter.future.timeout(
         _tokenTimeout,
-        // Fixed: this used to unconditionally throw "Wrong password", but
-        // the exact same timeout fires if the BLE link drops or the
-        // notification is simply missed — neither of which means the
-        // password was wrong. Report it as what it actually is.
+        // This timeout fires the same way whether the password was wrong
+        // or the BLE link simply dropped / the notification was missed —
+        // neither of which specifically means "wrong password", so we
+        // report it as what it actually is.
         onTimeout: () => throw Exception(
           'No response from the device. Check the password and that '
           'you stayed in Bluetooth range, then try again.',
         ),
       );
 
-      await tokenChar.setNotifyValue(false);
-      await tokenSub.cancel();
-      tokenSub = null;
-
-      final cleanToken = rawToken.replaceFirst("TOKEN:", "");
       debugPrint('Received security token');
       securityToken = cleanToken;
       _emit(WifiCredentialsStatus.tokenReceived);
@@ -182,11 +200,32 @@ class WifiCredentialsLogic {
         withoutResponse: !useResponse,
       );
 
+      _emit(WifiCredentialsStatus.waitingForMac);
+      final mac = await macCompleter.future.timeout(
+        _macTimeout,
+        // By this point the device already accepted the WiFi credentials
+        // and our ACK, so a timeout here is not a "wrong password" case —
+        // it means we lost the BLE link (or missed the notification)
+        // after provisioning had already succeeded on the device side.
+        onTimeout: () => throw Exception(
+          'Connected, but did not receive the device\'s ID before losing '
+          'the Bluetooth link. The credentials were likely still applied '
+          '— try reconnecting from the home screen.',
+        ),
+      );
+
+      macAddress = mac;
+      debugPrint('Received MAC address: $mac');
+
+      await tokenChar.setNotifyValue(false);
+      await notifySub.cancel();
+      notifySub = null;
+
       await device.disconnect();
       _emit(WifiCredentialsStatus.done);
-      return cleanToken;
+      return mac;
     } catch (e) {
-      await tokenSub?.cancel();
+      await notifySub?.cancel();
       _emit(WifiCredentialsStatus.error, e.toString());
       return null;
     }

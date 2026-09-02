@@ -2,8 +2,8 @@
 #define LOGIC_MANAGER_H
 
 #include <Arduino.h>
-#include "Schedule.h"
-#include "Storage.h"
+#include "schedule.h"
+#include "storage.h"
 
 
 class LogicManager
@@ -14,6 +14,7 @@ public:
     // `storage` is optional - pass nullptr if you don't want schedule
     // persistence (e.g. in a test build).
     LogicManager(Storage* storage = nullptr);
+
 
     void begin();
 
@@ -48,6 +49,15 @@ private:
     unsigned long lastSyncAttempt;   // millis() of last sync attempt
     bool timeSynced;
 
+    // --- Manual override ---
+    // Set by turnOn()/turnOff() (via setManual()) whenever the manual
+    // command disagrees with what the schedule currently wants. Cleared
+    // automatically inside update() the moment the schedule "catches up"
+    // to the manually requested state. Intentionally NOT persisted to
+    // storage - it's meant to be transient and is lost on reboot.
+    bool manualOverrideActive;
+    bool manualDesiredState;
+
     unsigned long lastCheckMillis;   // rate-limits the schedule check
 
     static const unsigned long SYNC_INTERVAL_MS = 10UL * 60UL * 1000UL;  // resync every 10 min
@@ -59,6 +69,7 @@ private:
 
     void applyHeaterState(bool on);
     void updateNextEvent();
+    void setManual(bool on);
 
 };
 

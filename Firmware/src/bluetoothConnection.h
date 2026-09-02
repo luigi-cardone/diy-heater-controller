@@ -40,6 +40,7 @@ public:
         String newPassword
     );
     void sendSecurityToken(String token);
+    void sendMacAddress();
 
     void clearCredentials();
 

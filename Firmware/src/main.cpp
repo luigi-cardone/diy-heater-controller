@@ -1,17 +1,18 @@
 #include "bluetoothConnection.h"
-#include "WifiConnection.h"
+#include "WiFiConnection.h"
 #include "webServerManager.h"
 #include "logicManager.h"
 #include "storage.h"
 #include "types.h"
 #include "securityUtils.h"
-#include <ESPmDNS.h>
+#include "discoveryService.h"
 
 
 BluetoothConnection bluetooth;
 WifiConnection wifi;
 Storage storage;
 LogicManager logic(&storage);
+DiscoveryService discovery;
 
 
 WebServerManager webServer(
@@ -33,27 +34,6 @@ unsigned long ackStartTime = 0;
 #define HOLD_TIME 5000
 
 
-void startMDNS()
-{
-    if(MDNS.begin("heater-controller"))
-    {
-        Serial.println(
-            "mDNS started"
-        );
-
-        Serial.println(
-            "Device available at http://heater-controller.local"
-        );
-    }
-    else
-    {
-        Serial.println(
-            "mDNS failed"
-        );
-    }
-}
-
-
 /// Wipes stored WiFi credentials + token, resets the in-memory BLE-layer
 /// state, disconnects from WiFi, and re-starts BLE advertising so the
 /// phone app can provision the device again from scratch.
@@ -67,10 +47,6 @@ void startMDNS()
 void factoryReset()
 {
     Serial.println("Factory reset triggered");
-
-    // Stop serving/advertising the now-invalid session before tearing
-    // anything else down.
-    MDNS.end();
 
     storage.clearAllPreferences();
 
@@ -164,7 +140,7 @@ void setup()
             storage.loadSecurityToken(token);
             webServer.setSecurityToken(token);
 
-            startMDNS();
+            discovery.begin();
 
             webServer.begin();
             logic.begin();
@@ -246,7 +222,7 @@ void loop()
                     "Device ready"
                 );
 
-                startMDNS();
+                discovery.begin();
 
 
                 storage.saveWifiCredentials(
@@ -288,6 +264,7 @@ void loop()
         {
             webServer.handleClient();
             logic.update();
+            discovery.update();
 
 
             break;

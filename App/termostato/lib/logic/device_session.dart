@@ -1,19 +1,40 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_session_manager/flutter_session_manager.dart';
 import 'dart:convert';
+
 /// Immutable snapshot of what's needed to talk to the thermostat.
 class DeviceCredentials {
   final String ip;
   final String token;
 
-  const DeviceCredentials({required this.ip, required this.token});
+  /// The device's WiFi MAC address, received over BLE right after pairing.
+  /// Stable across DHCP lease renewals — used to re-discover the device
+  /// via [DeviceDiscovery] if [ip] ever stops responding.
+  final String mac;
 
-  Map<String, dynamic> toJson() => {'ip': ip, 'token': token};
+  const DeviceCredentials({
+    required this.ip,
+    required this.token,
+    required this.mac,
+  });
+
+  DeviceCredentials copyWith({String? ip, String? token, String? mac}) =>
+      DeviceCredentials(
+        ip: ip ?? this.ip,
+        token: token ?? this.token,
+        mac: mac ?? this.mac,
+      );
+
+  Map<String, dynamic> toJson() => {'ip': ip, 'token': token, 'mac': mac};
 
   factory DeviceCredentials.fromJson(Map<String, dynamic> json) =>
       DeviceCredentials(
         ip: json['ip'] as String,
         token: json['token'] as String,
+        // Falls back to '' for sessions saved before this field existed,
+        // rather than crashing on load — those sessions just won't be
+        // eligible for auto-rediscovery until the user re-pairs.
+        mac: json['mac'] as String? ?? '',
       );
 }
 
@@ -82,7 +103,16 @@ class SessionController extends ChangeNotifier {
   Future<void> updateToken(String token) async {
     final current = _credentials;
     if (current == null) return;
-    await save(DeviceCredentials(ip: current.ip, token: token));
+    await save(current.copyWith(token: token));
+  }
+
+  /// Used by [DeviceApi] when re-discovery finds the device at a new IP
+  /// (e.g. after a DHCP lease change), so the corrected IP is persisted
+  /// instead of being re-discovered on every single request.
+  Future<void> updateIp(String ip) async {
+    final current = _credentials;
+    if (current == null) return;
+    await save(current.copyWith(ip: ip));
   }
 
   Future<void> clear() async {

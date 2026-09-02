@@ -1,4 +1,4 @@
-#include "LogicManager.h"
+#include "logicManager.h"
 #include <HTTPClient.h>
 #include <WiFiClientSecure.h>
 #include <ArduinoJson.h>
@@ -20,6 +20,9 @@ LogicManager::LogicManager(Storage* storage)
     syncedAtMillis = 0;
     lastSyncAttempt = 0;
     timeSynced = false;
+
+    manualOverrideActive = false;
+    manualDesiredState = false;
 
     lastCheckMillis = 0;
 }
@@ -107,18 +110,13 @@ bool LogicManager::setSecurityCode(String json, String& code)
     DynamicJsonDocument doc(256);
     if (deserializeJson(doc, json))
         return false;
- 
     if (!doc.containsKey("code"))
         return false;
- 
     code = doc["code"].as<String>();
- 
     if (code.length() != 6)
         return false;
- 
     if (storage != nullptr)
         storage->saveSecurityToken(code);
- 
     return true;
 }
 
@@ -135,35 +133,37 @@ void LogicManager::applyHeaterState(bool on)
 
 void LogicManager::turnOn()
 {
-    applyHeaterState(true);
-
-    // Manual override: if "now" falls inside a scheduled interval, disable
-    // it so update() doesn't immediately flip the relay back. This is
-    // intentionally NOT persisted to storage - it's meant to be transient.
-    int day, minutes;
-    if (getCurrentTime(day, minutes))
-    {
-        int idx = schedule.findInterval(day, minutes);
-        if (idx != -1)
-            schedule.setIntervalActive(day, idx, false);
-    }
-
-    updateNextEvent();
+    setManual(true);
 }
 
 
 void LogicManager::turnOff()
 {
-    applyHeaterState(false);
+    setManual(false);
+}
+
+
+// Records what the app just asked for and figures out whether that
+// disagrees with what the schedule currently wants. If it does, the
+// override stays "active" so update() keeps honoring the manual command
+// instead of immediately flipping the relay back to match the schedule.
+// The override clears itself in update() once the schedule catches up -
+// no explicit "resume schedule" call is needed.
+void LogicManager::setManual(bool on)
+{
+    manualDesiredState = on;
 
     int day, minutes;
-    if (getCurrentTime(day, minutes))
-    {
-        int idx = schedule.findInterval(day, minutes);
-        if (idx != -1)
-            schedule.setIntervalActive(day, idx, false);
-    }
+    bool haveTime = getCurrentTime(day, minutes);
 
+    // If we don't have synced time yet we can't know what the schedule
+    // "wants" right now, so force the override on - update() will
+    // reconcile it correctly as soon as time syncs.
+    bool scheduledState = haveTime ? schedule.shouldBeOn(day, minutes) : !on;
+
+    manualOverrideActive = (on != scheduledState);
+
+    applyHeaterState(on);
     updateNextEvent();
 }
 
@@ -274,19 +274,21 @@ void LogicManager::update()
     if (!getCurrentTime(day, minutes))
         return; // no valid time yet, leave the relay alone
 
-    // On day rollover, re-enable any intervals a manual call disabled
-    // yesterday, so next week's schedule isn't silently suppressed.
-    static int lastDay = -1;
-    if (lastDay != -1 && lastDay != day)
-        schedule.resetDay(lastDay);
-    lastDay = day;
+    bool scheduledState = schedule.shouldBeOn(day, minutes);
 
-    bool shouldBeOn = schedule.shouldBeOn(day, minutes);
+    if (manualOverrideActive && scheduledState == manualDesiredState)
+    {
+        // Schedule has caught up to what was manually set - hand control
+        // back to the schedule.
+        manualOverrideActive = false;
+    }
 
-    // Only touch the relay if the schedule's desired state actually
-    // differs from the current one - never re-trigger it needlessly.
-    if (shouldBeOn != heaterOn)
-        applyHeaterState(shouldBeOn);
+    bool desiredState = manualOverrideActive ? manualDesiredState : scheduledState;
+
+    // Only touch the relay if the desired state actually differs from the
+    // current one - never re-trigger it needlessly.
+    if (desiredState != heaterOn)
+        applyHeaterState(desiredState);
 
     updateNextEvent();
 }

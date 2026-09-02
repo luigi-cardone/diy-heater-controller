@@ -2,7 +2,7 @@ import subprocess
 import os
 import sys
 
-PORT = "COM3"
+PORT = "/dev/ttyUSB0"
 PROJECT_DIR = os.path.dirname(os.path.abspath(__file__))
 
 BUILD_DIR = os.path.join(

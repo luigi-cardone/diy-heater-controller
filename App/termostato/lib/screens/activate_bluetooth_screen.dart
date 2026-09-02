@@ -42,11 +42,11 @@ class _ActivateBluetoothScreenState extends State<ActivateBluetoothScreen> {
       );
     }
   }
-
+/*
   void _cancel() {
     logic.stopScanning();
   }
-
+*/
   @override
   void dispose() {
     _sub?.cancel();
@@ -71,8 +71,15 @@ class _ActivateBluetoothScreenState extends State<ActivateBluetoothScreen> {
           Flexible(
             flex: 6,
             child: PageCard(
-              child: const ConcentricIconBadge(
-                assetPath: 'assets/blt_icon.png',
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const ConcentricIconBadge(
+                    assetPath: 'assets/blt_icon.png',
+                  ),
+                if (status == BleConnectStatus.scanning)
+                  PrimaryButton(label: "Insert PIN", onPressed: (){Navigator.pushNamed(context, "/insert-pin");}),
+                ],
               ),
             ),
           ),
@@ -86,15 +93,6 @@ class _ActivateBluetoothScreenState extends State<ActivateBluetoothScreen> {
             TextButton(
               onPressed: _initialize,
               child: const Text('Retry'),
-            ),
-          // Fixed: connect() scans indefinitely in a loop until a device is
-          // found or stopScanning() is called, but there was previously no
-          // way to interrupt that from the UI once permissions/Bluetooth
-          // were already OK — the user was stuck until a device showed up.
-          if (status == BleConnectStatus.scanning)
-            TextButton(
-              onPressed: _cancel,
-              child: const Text('Cancel'),
             ),
         ],
       ),
